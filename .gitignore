@@ -28,3 +28,9 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Proyek Peran B (salin manual ke lokal, tidak di-commit)
+backend/Mini-Search-Engine-Peran-B-Final/
+Mini-Search-Engine-Peran-B-Final/
+*.pkl
+*.jsonl
