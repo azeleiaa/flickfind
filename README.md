@@ -59,9 +59,8 @@ Lokasi folder Peran B dicari dengan urutan:
 1. Environment variable `SEARCH_ENGINE_DIR` (jika diisi, lokasi ini wajib valid)
 2. `backend/Mini-Search-Engine-Peran-B-Final`
 3. `Mini-Search-Engine-Peran-B-Final` di root repo (sejajar `backend` dan `frontend`)
-4. `~/Downloads/Mini-Search-Engine-Peran-B-Final`
 
-Proyek Peran B tidak disalin ke repo ini. Jika folder berada di tempat lain:
+Folder `~/Downloads` tidak lagi diperiksa. Jika folder berada di tempat lain:
 
 ```powershell
 $env:SEARCH_ENGINE_DIR = "D:\kuliah\Mini-Search-Engine-Peran-B-Final"
@@ -366,7 +365,7 @@ Contoh hasil nyata:
 | Masalah | Solusi |
 | --- | --- |
 | `python` tidak dikenali (Windows) | Gunakan `.\.venv\Scripts\python.exe` atau `C:\laragon\bin\python\python-3.10\python.exe`. |
-| `Proyek Mini-Search-Engine-Peran-B-Final tidak ditemukan` | Set `$env:SEARCH_ENGINE_DIR` ke folder proyek Peran B, atau salin foldernya ke root repo / `~/Downloads`. |
+| `Proyek Mini-Search-Engine-Peran-B-Final tidak ditemukan` | Set `$env:SEARCH_ENGINE_DIR` ke folder proyek Peran B, atau salin foldernya ke `backend/` atau root repo. |
 | `Gagal mengimpor modul Peran B` / `No module named 'Sastrawi'` | Jalankan `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`. |
 | `Gagal memuat indeks Peran B ... Indeks belum ada/usang` | Jalankan `python src/indexer.py` dari folder Peran B, lalu restart backend. |
 | `No module named 'httpx2'` saat menjalankan tes | Jalankan `.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`. |

@@ -11,7 +11,7 @@ evaluasi berasal dari proyek Mini-Search-Engine-Peran-B-Final:
 - evaluation/*.csv   : ringkasan dan rincian evaluasi qrels
 
 Lokasi proyek Peran B dicari lewat environment variable SEARCH_ENGINE_DIR,
-lalu beberapa kandidat folder lokal (termasuk ~/Downloads).
+lalu kandidat folder di dalam repo.
 """
 
 from __future__ import annotations
@@ -75,7 +75,6 @@ def resolve_engine_dir() -> Path:
     candidates = [
         backend_dir / ENGINE_FOLDER_NAME,
         backend_dir.parent / ENGINE_FOLDER_NAME,
-        Path.home() / "Downloads" / ENGINE_FOLDER_NAME,
     ]
     for candidate in candidates:
         if _looks_like_engine_dir(candidate):
