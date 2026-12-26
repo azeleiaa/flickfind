@@ -4,7 +4,7 @@ import { EvaluationSkeleton } from "../components/Skeletons";
 import { fetchEvaluation } from "../lib/api";
 import { formatDelta, formatMetric } from "../lib/format";
 
-const METRIC_ORDER = ["precision_at_10", "recall_at_100", "map", "ndcg_at_10"];
+const METRIC_ORDER = ["precision_at_5", "recall_at_5", "map", "mrr_at_100"];
 
 function MetricCard({ metric, index }) {
   return (
@@ -70,6 +70,17 @@ export default function EvaluationPage() {
   }, [retryKey]);
 
   const totalQueries = data?.total_test_queries;
+  const f1Metric = data?.metrics?.f1_at_5;
+  const footnoteParts = data
+    ? [
+        `EVALUASI QRELS PERAN B PADA KORPUS ${Number(data.corpus_size || 0).toLocaleString("id-ID")} DOKUMEN`,
+        `${totalQueries} KUERI UJI`,
+        data.qrels_count ? `${data.qrels_count} QRELS` : null,
+        f1Metric
+          ? `F1@5: BM25 ${formatMetric(f1Metric.bm25)} vs TF-IDF ${formatMetric(f1Metric.tfidf)}`
+          : null,
+      ].filter(Boolean)
+    : [];
 
   return (
     <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-page-margin py-gutter-xl flex flex-col gap-gutter-xl">
@@ -132,7 +143,7 @@ export default function EvaluationPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[700px] text-left border-collapse">
                 <caption className="sr-only">
-                  Perbandingan skor Precision@10, MAP, dan nDCG@10 antara TF-IDF dan BM25
+                  Perbandingan skor Precision@5, MAP, dan MRR@100 antara TF-IDF dan BM25
                   untuk setiap kueri uji.
                 </caption>
                 <thead>
@@ -147,13 +158,13 @@ export default function EvaluationPage() {
                       scope="col"
                       className="px-gutter-md py-gutter-sm font-mono text-mono-sm font-medium text-light-on-surface uppercase text-right whitespace-nowrap"
                     >
-                      TF-IDF P@10
+                      TF-IDF P@5
                     </th>
                     <th
                       scope="col"
                       className="px-gutter-md py-gutter-sm font-mono text-mono-sm font-medium text-light-primary uppercase text-right whitespace-nowrap"
                     >
-                      BM25 P@10
+                      BM25 P@5
                     </th>
                     <th
                       scope="col"
@@ -171,7 +182,7 @@ export default function EvaluationPage() {
                       scope="col"
                       className="px-gutter-lg py-gutter-sm font-mono text-mono-sm font-medium text-light-primary uppercase text-right whitespace-nowrap"
                     >
-                      BM25 nDCG@10
+                      BM25 MRR@100
                     </th>
                   </tr>
                 </thead>
@@ -188,10 +199,10 @@ export default function EvaluationPage() {
                         {row.query}
                       </th>
                       <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums whitespace-nowrap">
-                        {formatMetric(row.tfidf?.precision_at_10)}
+                        {formatMetric(row.tfidf?.precision_at_5)}
                       </td>
                       <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-primary text-right tabular-nums whitespace-nowrap">
-                        {formatMetric(row.bm25?.precision_at_10)}
+                        {formatMetric(row.bm25?.precision_at_5)}
                       </td>
                       <td className="px-gutter-md py-gutter-md font-mono text-mono-sm text-light-on-surface-variant text-right tabular-nums whitespace-nowrap">
                         {formatMetric(row.tfidf?.map)}
@@ -200,7 +211,7 @@ export default function EvaluationPage() {
                         {formatMetric(row.bm25?.map)}
                       </td>
                       <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-light-primary text-right tabular-nums whitespace-nowrap">
-                        {formatMetric(row.bm25?.ndcg_at_10)}
+                        {formatMetric(row.bm25?.mrr_at_100)}
                       </td>
                     </tr>
                   ))}
@@ -210,8 +221,7 @@ export default function EvaluationPage() {
 
             <div className="px-5 sm:px-gutter-lg py-3 border-t border-light-outline-variant bg-light-surface-container-low/50">
               <p className="font-mono text-[10px] leading-4 sm:text-[11px] text-light-on-surface-variant">
-                CATATAN: SKOR PER KUERI MERUPAKAN BENCHMARK SIMULASI {totalQueries} KUERI
-                UJI · RINGKASAN METRIK ADALAH RATA-RATA SELURUH KUERI.
+                {footnoteParts.join(" · ")}.
               </p>
             </div>
           </section>

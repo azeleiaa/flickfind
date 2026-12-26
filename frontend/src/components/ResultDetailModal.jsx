@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
 import HighlightedText from "./HighlightedText";
+import CategoryBadge from "./CategoryBadge";
 import { formatScore, modelLabel } from "../lib/format";
 
 const FOCUSABLE_SELECTOR = [
@@ -108,6 +109,7 @@ export default function ResultDetailModal({ detail, onClose }) {
               <span className="px-2.5 py-1 rounded-full bg-light-surface-variant border border-light-outline-variant text-light-primary font-mono text-mono-sm tabular-nums whitespace-nowrap leading-none">
                 Skor: {formatScore(result.score)} · {label}
               </span>
+              <CategoryBadge category={result.category} />
               <span className="font-mono text-[11px] leading-4 text-light-on-surface-variant">
                 Sumber: {result.source}
               </span>

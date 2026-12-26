@@ -60,8 +60,8 @@ export default {
       fontFamily: {
         display: ['"Orbitron"', "sans-serif"],
         headline: ['"Orbitron"', "sans-serif"],
-        title: ['"Inter"', "sans-serif"],
-        body: ['"Inter"', "sans-serif"],
+        title: ['"Plus Jakarta Sans"', "sans-serif"],
+        body: ['"Plus Jakarta Sans"', "sans-serif"],
         label: ['"Orbitron"', "sans-serif"],
         mono: ['"IBM Plex Mono"', "monospace"],
       },

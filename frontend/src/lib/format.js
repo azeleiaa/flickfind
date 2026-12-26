@@ -3,26 +3,36 @@ export const MODEL_LABELS = {
   tfidf: "TF-IDF",
 };
 
-export const DEFAULT_CORPUS_SIZE = 15;
+export const DEFAULT_CORPUS_SIZE = 20279;
 
 export function modelLabel(model) {
   return MODEL_LABELS[model] || String(model || "").toUpperCase();
 }
 
-/** Skor ditampilkan dengan 3 angka desimal (12.845 untuk BM25, 0.842 untuk TF-IDF). */
+/** Skor ditampilkan dengan 3 angka desimal (20.882 untuk BM25, 0.552 untuk TF-IDF). */
 export function formatScore(score) {
   const value = Number(score);
   if (!Number.isFinite(value)) return "0.000";
   return value.toFixed(3);
 }
 
-/** Format waktu eksekusi (ms) agar tetap informatif untuk nilai yang sangat kecil. */
-export function formatMs(ms) {
+/**
+ * Waktu pencarian ditampilkan dalam detik (requirement Peran C), mis. 25.3 ms -> "0.025".
+ * Nilai di bawah 1 ms ditampilkan "<0.001" agar tidak terbaca nol.
+ */
+export function formatSeconds(ms) {
   const value = Number(ms);
   if (!Number.isFinite(value)) return "—";
-  if (value < 0.01) return "<0.01";
-  if (value < 10) return value.toFixed(2);
-  return value.toFixed(1);
+  const seconds = value / 1000;
+  if (seconds > 0 && seconds < 0.001) return "<0.001";
+  return seconds.toFixed(3);
+}
+
+/** Label kategori dari data: "film" -> "Film", "musik" -> "Musik". */
+export function categoryLabel(category) {
+  const value = String(category || "").trim();
+  if (!value) return "Lainnya";
+  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 }
 
 export function formatMetric(value) {

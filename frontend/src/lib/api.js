@@ -104,13 +104,22 @@ async function request(path, { signal } = {}) {
   }
 }
 
-export async function searchMovies({ query, model = "bm25", page = 1, topK = 10, signal }) {
+export async function searchMovies({
+  query,
+  model = "bm25",
+  page = 1,
+  topK = 10,
+  category = "",
+  signal,
+}) {
   const params = new URLSearchParams({
     q: query,
     model,
     top_k: String(topK),
     page: String(page),
   });
+  const filter = String(category || "").trim().toLowerCase();
+  if (filter && filter !== "all") params.set("category", filter);
   return request(`/api/search?${params.toString()}`, { signal });
 }
 
@@ -124,4 +133,8 @@ export async function compareModels({ query, topK = 10, signal }) {
 
 export async function fetchEvaluation({ signal } = {}) {
   return request("/api/evaluation", { signal });
+}
+
+export async function fetchHealth({ signal } = {}) {
+  return request("/api/health", { signal });
 }

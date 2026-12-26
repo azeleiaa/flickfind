@@ -5,7 +5,7 @@ import CompareCard from "../components/CompareCard";
 import { CompareEmptyState, ErrorPanel } from "../components/StatePanels";
 import { CompareSkeleton } from "../components/Skeletons";
 import { compareModels } from "../lib/api";
-import { formatMs } from "../lib/format";
+import { formatSeconds } from "../lib/format";
 
 function RankColumn({
   ariaLabel,
@@ -40,7 +40,7 @@ function RankColumn({
             isBm25 ? "text-light-primary" : "text-light-on-surface-variant"
           }`}
         >
-          {formatMs(elapsedMs)} MS
+          {formatSeconds(elapsedMs)} DETIK
         </span>
       </header>
 
@@ -74,6 +74,7 @@ function RankColumn({
 
 export default function ComparePage({ onOpenResult }) {
   const [inputValue, setInputValue] = useState("");
+  const [inputError, setInputError] = useState("");
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -115,18 +116,26 @@ export default function ComparePage({ onOpenResult }) {
     }
   }, []);
 
+  const handleInputChange = (value) => {
+    setInputValue(value);
+    if (inputError) setInputError("");
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
     const query = inputValue.trim();
     if (!query) {
-      event.currentTarget.querySelector("input")?.focus();
+      setInputError("Masukkan kata kunci terlebih dahulu, misalnya “laskar pelangi”.");
+      document.getElementById("compare-search-input")?.focus();
       return;
     }
+    setInputError("");
     runCompare(query);
   };
 
   const handleSample = (query) => {
     setInputValue(query);
+    setInputError("");
     runCompare(query);
   };
 
@@ -147,12 +156,14 @@ export default function ComparePage({ onOpenResult }) {
             <SearchBar
               id="compare-search-input"
               value={inputValue}
-              onChange={setInputValue}
+              onChange={handleInputChange}
               onSubmit={handleSubmit}
               loading={status === "loading"}
               placeholder="Cari topik untuk dibandingkan..."
               ariaLabel="Masukkan kueri untuk membandingkan TF-IDF dan BM25"
               icon={ArrowLeftRight}
+              error={inputError}
+              errorId="compare-search-input-error"
             />
           </div>
           <p className="font-mono text-[11px] leading-4 sm:text-mono-sm text-light-on-surface-variant">

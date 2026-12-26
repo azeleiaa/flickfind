@@ -1,5 +1,6 @@
 import HighlightedText from "./HighlightedText";
-import { formatScore, modelLabel } from "../lib/format";
+import CategoryBadge from "./CategoryBadge";
+import { categoryLabel, formatScore, modelLabel } from "../lib/format";
 
 export default function ResultCard({ result, query, model, onOpen, index = 0 }) {
   const open = () => onOpen(result);
@@ -18,7 +19,7 @@ export default function ResultCard({ result, query, model, onOpen, index = 0 }) 
       tabIndex={0}
       onClick={open}
       onKeyDown={handleKeyDown}
-      aria-label={`Buka sinopsis lengkap ${result.title}, peringkat ${result.rank}, model ${modelLabel(model)}`}
+      aria-label={`Buka sinopsis lengkap ${result.title}, kategori ${categoryLabel(result.category)}, peringkat ${result.rank}, model ${modelLabel(model)}`}
       style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
       className="group cursor-pointer bg-light-surface-container-lowest border border-light-on-surface rounded-md p-5 sm:p-gutter-lg shadow-y2k hover:shadow-y2k-hover hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 focus-visible:ring-offset-light-background transition-all duration-150 ease-state-change flex flex-col gap-gutter-sm animate-fade-up"
     >
@@ -27,9 +28,12 @@ export default function ResultCard({ result, query, model, onOpen, index = 0 }) 
           <span className="shrink-0 mt-0.5 px-2 py-1 rounded-sm bg-light-on-surface text-light-inverse-on-surface font-mono text-mono-sm tabular-nums leading-none">
             #{result.rank}
           </span>
-          <h2 className="font-title text-[17px] leading-snug sm:text-title-lg text-light-on-surface text-pretty">
-            {result.title}
-          </h2>
+          <div className="min-w-0 flex flex-col items-start gap-1.5">
+            <h2 className="font-title text-[17px] leading-snug sm:text-title-lg text-light-on-surface text-pretty">
+              {result.title}
+            </h2>
+            <CategoryBadge category={result.category} />
+          </div>
         </div>
         <span className="shrink-0 px-2.5 sm:px-gutter-md py-1 rounded-full bg-light-surface-variant text-light-primary border border-light-outline-variant font-mono text-mono-sm tabular-nums whitespace-nowrap">
           Skor: {formatScore(result.score)}

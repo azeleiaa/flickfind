@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowLeftRight,
   FileText,
   MousePointerClick,
@@ -10,7 +11,7 @@ import {
 } from "lucide-react";
 import { API_BASE_URL } from "../lib/api";
 import { COMPARE_SAMPLE_QUERIES, SAMPLE_QUERIES } from "../lib/constants";
-import { modelLabel } from "../lib/format";
+import { categoryLabel, modelLabel } from "../lib/format";
 
 const STEPS = [
   {
@@ -33,7 +34,22 @@ const STEPS = [
   },
 ];
 
-export function SearchEmptyState() {
+export function SearchEmptyState({ engineInfo }) {
+  const corpusSize = Number(engineInfo?.corpus_size || 0);
+  const categories = (engineInfo?.categories || []).map((item) => categoryLabel(item.name));
+  const bm25 = engineInfo?.bm25;
+  const tfidf = engineInfo?.tfidf;
+  const datasetText =
+    corpusSize > 0
+      ? `Wikipedia Indonesia · ${corpusSize.toLocaleString("id-ID")} dokumen${
+          categories.length ? ` (${categories.join(", ")})` : ""
+        }`
+      : "Wikipedia Indonesia · korpus teks film";
+  const modelText =
+    bm25 && tfidf
+      ? `BM25 (k1=${bm25.k1}, b=${bm25.b}) & TF-IDF cosine (TF ${tfidf.tf}, IDF log${tfidf.log_base})`
+      : "BM25 & TF-IDF cosine";
+
   return (
     <section
       aria-label="Panduan memulai pencarian"
@@ -89,6 +105,25 @@ export function SearchEmptyState() {
           })}
         </div>
 
+        <div className="grid w-full grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+          <div className="rounded border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5">
+            <p className="font-mono text-[10px] leading-4 uppercase tracking-[0.06em] text-light-on-surface-variant">
+              Dataset
+            </p>
+            <p className="mt-0.5 font-body text-[13px] leading-5 text-light-on-surface">
+              {datasetText}
+            </p>
+          </div>
+          <div className="rounded border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5">
+            <p className="font-mono text-[10px] leading-4 uppercase tracking-[0.06em] text-light-on-surface-variant">
+              Model ranking
+            </p>
+            <p className="mt-0.5 font-body text-[13px] leading-5 text-light-on-surface">
+              {modelText}
+            </p>
+          </div>
+        </div>
+
         <p className="font-mono text-[11px] sm:text-mono-sm text-light-on-surface-variant/90 pt-1">
           TEKAN ENTER UNTUK MENCARI · KLIK CONTOH KUERI DI ATAS
         </p>
@@ -97,7 +132,9 @@ export function SearchEmptyState() {
   );
 }
 
-export function NoResultsState({ query, model, onSelectQuery, onReset }) {
+export function NoResultsState({ query, model, category, onSelectQuery, onReset }) {
+  const filterText = category ? ` dengan filter kategori ${categoryLabel(category)}` : "";
+
   return (
     <section
       aria-label="Hasil pencarian kosong"
@@ -121,8 +158,9 @@ export function NoResultsState({ query, model, onSelectQuery, onReset }) {
           <p className="max-w-lg mx-auto font-body text-body-md text-light-on-surface-variant text-pretty">
             Korpus belum memiliki dokumen yang cocok dengan{" "}
             <span className="font-semibold text-light-on-surface">“{query}”</span>{" "}
-            menggunakan model {modelLabel(model)}. Coba kata kunci yang lebih umum atau
-            pilih salah satu contoh kueri berikut.
+            menggunakan model {modelLabel(model)}
+            {filterText}. Coba kata kunci yang lebih umum atau pilih salah satu contoh
+            kueri berikut.
           </p>
         </div>
 
@@ -153,7 +191,21 @@ export function NoResultsState({ query, model, onSelectQuery, onReset }) {
 
 export function ErrorPanel({ error, onRetry, title }) {
   const isNetworkError = Boolean(error?.isNetworkError);
-  const heading = title || (isNetworkError ? "Backend belum menyala" : "Permintaan gagal diproses");
+  const status = Number(error?.status || 0);
+  const isQueryError = status === 400 || status === 422;
+  const heading =
+    title ||
+    (isNetworkError
+      ? "Backend belum menyala"
+      : isQueryError
+        ? "Kueri tidak dapat diproses"
+        : "Permintaan gagal diproses");
+  const eyebrow = isNetworkError
+    ? "Koneksi ke Server Gagal"
+    : isQueryError
+      ? "Kueri Tidak Dapat Diproses"
+      : "Permintaan Gagal Diproses";
+  const Icon = isNetworkError ? WifiOff : isQueryError ? SearchX : AlertTriangle;
 
   return (
     <section
@@ -167,12 +219,12 @@ export function ErrorPanel({ error, onRetry, title }) {
           className="w-14 h-14 rounded-2xl bg-light-surface-container border border-light-on-surface shadow-y2k-sm flex items-center justify-center"
           aria-hidden="true"
         >
-          <WifiOff className="text-light-primary" size={25} strokeWidth={2.1} />
+          <Icon className="text-light-primary" size={25} strokeWidth={2.1} />
         </div>
 
         <div className="flex flex-col gap-1.5">
           <p className="font-mono text-mono-sm text-light-primary uppercase tracking-[0.12em]">
-            Koneksi ke Server Gagal
+            {eyebrow}
           </p>
           <h2 className="font-headline text-[19px] leading-6 sm:text-headline-md text-light-on-surface uppercase">
             {heading}
@@ -189,7 +241,7 @@ export function ErrorPanel({ error, onRetry, title }) {
               Jalankan backend dari folder <span className="text-light-primary">backend</span>:
             </p>
             <code className="mt-1.5 block font-mono text-[12px] leading-5 text-light-on-surface break-all">
-              uvicorn main:app --reload --port 8000
+              .\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
             </code>
             <p className="mt-1 font-mono text-[10px] leading-4 text-light-on-surface-variant/90 break-all">
               API: {API_BASE_URL}
@@ -197,14 +249,20 @@ export function ErrorPanel({ error, onRetry, title }) {
           </div>
         ) : null}
 
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-1 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-md uppercase transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
-        >
-          <RotateCw size={14} strokeWidth={2.5} aria-hidden="true" />
-          Coba Lagi
-        </button>
+        {isQueryError ? (
+          <p className="font-mono text-[11px] leading-4 text-light-on-surface-variant uppercase">
+            Ubah kata kunci di kotak pencarian lalu cari lagi.
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-1 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-md uppercase transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
+          >
+            <RotateCw size={14} strokeWidth={2.5} aria-hidden="true" />
+            Coba Lagi
+          </button>
+        )}
       </div>
     </section>
   );
