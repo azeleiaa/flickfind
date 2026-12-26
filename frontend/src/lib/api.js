@@ -123,6 +123,10 @@ export async function searchMovies({
   return request(`/api/search?${params.toString()}`, { signal });
 }
 
+export async function fetchDocument(id, { signal } = {}) {
+  return request(`/api/document/${encodeURIComponent(id)}`, { signal });
+}
+
 export async function compareModels({ query, topK = 10, signal }) {
   const params = new URLSearchParams({
     q: query,

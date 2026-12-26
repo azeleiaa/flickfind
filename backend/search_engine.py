@@ -50,6 +50,10 @@ class EngineUnavailableError(SearchEngineError):
     """Proyek, indeks, dependensi, atau data evaluasi Peran B tidak tersedia."""
 
 
+class DocumentNotFoundError(SearchEngineError):
+    """ID dokumen tidak ada di dalam indeks (dipetakan ke HTTP 404)."""
+
+
 # ---------------------------------------------------------------------------
 # Lokasi proyek Peran B
 # ---------------------------------------------------------------------------
@@ -150,6 +154,9 @@ def _load_engine() -> dict[str, Any]:
             "n_docs": int(index["n_docs"]),
             "vocab_size": len(index["postings"]),
             "category_counts": category_counts,
+            "doc_by_id": {
+                doc["doc_id"]: number for number, doc in enumerate(index["docs"])
+            },
         }
         _STATE = state
         return state
@@ -248,12 +255,37 @@ def _build_results(
                 "category": doc.get("category") or "film",
                 "score": round(float(score), 6),
                 "snippet": make_snippet(text, terms, snippet_words) if text else "",
-                "full_text": text,
                 "source": _source_label(source_id),
                 "source_id": source_id,
             }
         )
     return results
+
+
+def get_document(document_id: str) -> dict[str, Any]:
+    """Ambil metadata dan teks lengkap satu dokumen berdasarkan ID-nya."""
+    key = str(document_id or "").strip()
+    if not key:
+        raise DocumentNotFoundError("ID dokumen tidak boleh kosong.")
+
+    state = _load_engine()
+    number = state["doc_by_id"].get(key)
+    if number is None:
+        raise DocumentNotFoundError(f"Dokumen '{key}' tidak ditemukan.")
+
+    doc = state["index"]["docs"][number]
+    with open(state["corpus_path"], "rb") as corpus_file:
+        text = _read_corpus_text(corpus_file, int(doc["offset"]))
+    source_id = doc.get("source") or "wikipedia_id"
+    return {
+        "id": doc["doc_id"],
+        "doc_id": doc["doc_id"],
+        "title": doc["title"],
+        "category": doc.get("category") or "film",
+        "source": _source_label(source_id),
+        "source_id": source_id,
+        "full_text": text,
+    }
 
 
 def _normalize_category(category: Any) -> str | None:
@@ -276,10 +308,11 @@ def search_documents(
     """
     Cari dokumen relevan memakai mesin Peran B dan kembalikan satu halaman hasil.
 
-    Skor dihitung oleh `ranking.score_bm25` / `ranking.score_tfidf`, snippet oleh
-    `search.make_snippet`, dan teks lengkap dibaca dari corpus.jsonl berdasarkan
-    offset dokumen di inverted index. Hanya dokumen pada halaman yang diminta
-    yang snippet dan full_text-nya dibangun, sehingga halaman jauh tetap cepat.
+    Skor dihitung oleh `ranking.score_bm25` / `ranking.score_tfidf` dan snippet oleh
+    `search.make_snippet`. Teks lengkap tidak disertakan dalam hasil pencarian;
+    ambil lewat `get_document()` (endpoint `/api/document/{id}`) bila diperlukan.
+    Hanya dokumen pada halaman yang diminta yang snippet-nya dibangun, sehingga
+    halaman jauh tetap cepat.
 
     `category` (opsional) memfilter dokumen berdasarkan metadata kategori sebelum
     ranking dipotong per halaman; total_results dan peringkat mengikuti filter.
@@ -542,8 +575,10 @@ __all__ = [
     "EngineUnavailableError",
     "InvalidQueryError",
     "SearchEngineError",
+    "DocumentNotFoundError",
     "compare_searches",
     "evaluate_models",
+    "get_document",
     "get_engine_info",
     "resolve_engine_dir",
     "search_documents",

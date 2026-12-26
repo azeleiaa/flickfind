@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
 import HighlightedText from "./HighlightedText";
 import CategoryBadge from "./CategoryBadge";
+import { fetchDocument } from "../lib/api";
 import { formatScore, modelLabel } from "../lib/format";
 
 const FOCUSABLE_SELECTOR = [
@@ -17,6 +18,44 @@ const FOCUSABLE_SELECTOR = [
 export default function ResultDetailModal({ detail, onClose }) {
   const panelRef = useRef(null);
   const closeButtonRef = useRef(null);
+  const [fullText, setFullText] = useState("");
+  const [textStatus, setTextStatus] = useState("idle"); // idle | loading | success | error
+  const [textError, setTextError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
+
+  const resultId = detail?.result?.id;
+
+  useEffect(() => {
+    if (!resultId) {
+      setFullText("");
+      setTextStatus("idle");
+      setTextError("");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    let isActive = true;
+    setFullText("");
+    setTextStatus("loading");
+    setTextError("");
+
+    fetchDocument(resultId, { signal: controller.signal })
+      .then((payload) => {
+        if (!isActive) return;
+        setFullText(payload.full_text || "");
+        setTextStatus("success");
+      })
+      .catch((err) => {
+        if (!isActive || err?.name === "AbortError") return;
+        setTextError(err?.message || "Gagal memuat sinopsis.");
+        setTextStatus("error");
+      });
+
+    return () => {
+      isActive = false;
+      controller.abort();
+    };
+  }, [resultId, retryKey]);
 
   useEffect(() => {
     if (!detail) return undefined;
@@ -78,7 +117,7 @@ export default function ResultDetailModal({ detail, onClose }) {
   if (!detail?.result) return null;
 
   const { result, model, query } = detail;
-  const words = result.full_text.trim().split(/\s+/).filter(Boolean).length;
+  const words = fullText.trim() ? fullText.trim().split(/\s+/).filter(Boolean).length : 0;
   const label = modelLabel(model);
 
   return createPortal(
@@ -139,16 +178,47 @@ export default function ResultDetailModal({ detail, onClose }) {
               Sinopsis Lengkap
             </span>
             <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
-              {words} kata
+              {textStatus === "success" ? `${words} kata` : ""}
             </span>
           </div>
 
-          <p
-            id="detail-modal-description"
-            className="font-body text-[15px] sm:text-base leading-7 sm:leading-8 text-light-on-surface-variant text-pretty"
-          >
-            <HighlightedText text={result.full_text} query={query} />
-          </p>
+          {textStatus === "loading" ? (
+            <p
+              id="detail-modal-description"
+              className="font-mono text-mono-sm text-light-on-surface-variant"
+              aria-live="polite"
+            >
+              Memuat sinopsis…
+            </p>
+          ) : null}
+
+          {textStatus === "error" ? (
+            <div
+              id="detail-modal-description"
+              role="alert"
+              className="rounded-md border border-light-primary/40 bg-light-surface-container-low px-3.5 py-3 flex flex-col items-start gap-2"
+            >
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                {textError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setRetryKey((value) => value + 1)}
+                className="px-4 py-1.5 rounded-full border border-light-primary text-light-primary font-label text-label-md uppercase hover:bg-light-primary hover:text-light-on-primary transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          ) : null}
+
+          {textStatus === "success" ? (
+            <p
+              id="detail-modal-description"
+              className="font-body text-[15px] sm:text-base leading-7 sm:leading-8 text-light-on-surface-variant text-pretty"
+            >
+              <HighlightedText text={fullText} query={query} />
+            </p>
+          ) : null}
 
           <div className="mt-1 rounded-md bg-light-surface-container-low border border-light-outline-variant px-3.5 py-3 flex items-start gap-2.5">
             <Info size={15} className="text-light-primary shrink-0 mt-0.5" aria-hidden="true" />

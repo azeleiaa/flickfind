@@ -72,15 +72,15 @@ class FlickFindApiTest(unittest.TestCase):
         self.assertEqual(len(data["results"]), 10)
 
         expected_keys = {"rank", "id", "doc_id", "title", "category", "score",
-                         "snippet", "full_text", "source"}
+                         "snippet", "source"}
         scores = []
         for index, item in enumerate(data["results"], start=1):
             self.assertTrue(expected_keys.issubset(item.keys()))
+            self.assertNotIn("full_text", item)
             self.assertEqual(item["rank"], index)
             self.assertEqual(item["category"], "film")
             self.assertTrue(item["title"])
             self.assertTrue(item["snippet"])
-            self.assertTrue(item["full_text"])
             self.assertEqual(item["source"], "Wikipedia Indonesia")
             scores.append(item["score"])
         self.assertEqual(scores, sorted(scores, reverse=True))
@@ -94,6 +94,30 @@ class FlickFindApiTest(unittest.TestCase):
         self.assertEqual(bm25["results"][0]["title"], "Sang Pemimpi (film)")
         self.assertLess(tfidf["results"][0]["score"], 1.0)
         self.assertGreater(bm25["results"][0]["score"], 1.0)
+        for result in tfidf["results"] + bm25["results"]:
+            self.assertNotIn("full_text", result)
+
+    # -- dokumen detail ----------------------------------------------------
+
+    def test_document_mengembalikan_full_text_berdasarkan_id(self):
+        search = self.search(q="laskar pelangi", model="bm25", top_k=1).json()
+        first = search["results"][0]
+
+        response = self.client.get(f"/api/document/{first['id']}")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["id"], first["id"])
+        self.assertEqual(data["doc_id"], first["id"])
+        self.assertEqual(data["title"], first["title"])
+        self.assertEqual(data["category"], first["category"])
+        self.assertEqual(data["source"], first["source"])
+        self.assertTrue(data["full_text"])
+        self.assertNotIn("full_text", first)
+
+    def test_document_tidak_ditemukan_404(self):
+        response = self.client.get("/api/document/doc_tidak_ada")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("detail", response.json())
 
     # -- top-k berubah -----------------------------------------------------
 
@@ -193,6 +217,8 @@ class FlickFindApiTest(unittest.TestCase):
         self.assertEqual(len(data["bm25"]), 10)
         self.assertEqual(data["tfidf"][0]["title"], "Gotham (seri televisi)")
         self.assertEqual(data["bm25"][0]["title"], "The Dark Knight (film)")
+        for item in data["tfidf"] + data["bm25"]:
+            self.assertNotIn("full_text", item)
         for model in ("tfidf", "bm25"):
             self.assertGreater(data["execution_time_ms"][model], 0)
             self.assertAlmostEqual(

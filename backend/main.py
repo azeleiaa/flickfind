@@ -14,11 +14,13 @@ from fastapi.responses import JSONResponse
 try:  # Mendukung `uvicorn main:app` dari folder backend maupun `uvicorn backend.main:app`.
     from .search_engine import (
         ENGINE_LABEL,
+        DocumentNotFoundError,
         EngineUnavailableError,
         InvalidQueryError,
         SearchEngineError,
         compare_searches,
         evaluate_models,
+        get_document,
         get_engine_info,
         search_documents,
         warm_up,
@@ -26,11 +28,13 @@ try:  # Mendukung `uvicorn main:app` dari folder backend maupun `uvicorn backend
 except ImportError:  # pragma: no cover - jalur utama saat dijalankan dari folder backend
     from search_engine import (
         ENGINE_LABEL,
+        DocumentNotFoundError,
         EngineUnavailableError,
         InvalidQueryError,
         SearchEngineError,
         compare_searches,
         evaluate_models,
+        get_document,
         get_engine_info,
         search_documents,
         warm_up,
@@ -105,6 +109,7 @@ def root() -> dict[str, Any]:
         "corpus_size": corpus_size,
         "endpoints": {
             "search": "/api/search?q=film%20horor%20joko%20anwar&model=bm25&top_k=10&page=1&category=film",
+            "document": "/api/document/{id}",
             "compare": "/api/compare?q=laskar%20pelangi&top_k=10",
             "evaluation": "/api/evaluation",
             "health": "/api/health",
@@ -171,6 +176,12 @@ def api_search(
     }
 
 
+@app.get("/api/document/{doc_id}", tags=["search"])
+def api_document(doc_id: str) -> dict[str, Any]:
+    """Ambil teks lengkap satu dokumen berdasarkan ID hasil pencarian."""
+    return get_document(doc_id)
+
+
 @app.get("/api/compare", tags=["search"])
 def api_compare(
     q: str = Query(..., description="Kueri untuk membandingkan TF-IDF dan BM25"),
@@ -196,6 +207,12 @@ def api_evaluation() -> dict[str, Any]:
 def invalid_query_handler(_request: Any, exc: InvalidQueryError) -> JSONResponse:
     """Kueri yang tidak dapat diproses Peran B menjadi HTTP 400."""
     return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(DocumentNotFoundError)
+def document_not_found_handler(_request: Any, exc: DocumentNotFoundError) -> JSONResponse:
+    """ID dokumen yang tidak ada di indeks menjadi HTTP 404."""
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
 
 
 @app.exception_handler(EngineUnavailableError)

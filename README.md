@@ -208,6 +208,7 @@ flickfind-ir/
 | Method | Endpoint | Parameter | Keterangan |
 | --- | --- | --- | --- |
 | `GET` | `/api/search` | `q` (wajib), `model` (`bm25` atau `tfidf`; default `bm25`), `top_k=10` (1–50), `page=1`, `category` (opsional) | Pencarian satu model. `top_k` adalah ukuran halaman. `category` memfilter kategori sebelum ranking dipotong. |
+| `GET` | `/api/document/{id}` | `id` dokumen hasil pencarian | Mengambil metadata dan `full_text` satu dokumen; `404` jika ID tidak ada. |
 | `GET` | `/api/compare` | `q` (wajib), `top_k=10`, `category` (opsional) | Menjalankan TF-IDF dan BM25 sekaligus. |
 | `GET` | `/api/evaluation` | — | Metrik qrels dari `evaluation/` Peran B + rincian per kueri uji. |
 | `GET` | `/api/health` | — | Status mesin, ukuran korpus, kategori, parameter model, folder mesin. |
@@ -217,6 +218,7 @@ Contoh:
 ```bash
 curl "http://localhost:8000/api/search?q=film%20horor%20joko%20anwar&model=bm25&top_k=10&page=1"
 curl "http://localhost:8000/api/search?q=laskar%20pelangi&model=tfidf&top_k=5&category=film"
+curl "http://localhost:8000/api/document/doc_019354"
 curl "http://localhost:8000/api/compare?q=laskar%20pelangi&top_k=10"
 curl "http://localhost:8000/api/evaluation"
 curl "http://localhost:8000/api/health"
@@ -245,7 +247,6 @@ curl "http://localhost:8000/api/health"
       "category": "film",
       "score": 20.882401,
       "snippet": "... The Hollywood Reporter menulis bahwa film Joko Anwar ini akan ...",
-      "full_text": "Joko Anwar, S.T. () adalah sutradara, pemeran, penulis skenario, ...",
       "source": "Wikipedia Indonesia",
       "source_id": "wikipedia_id"
     }
@@ -259,8 +260,24 @@ curl "http://localhost:8000/api/health"
 - `source` `"wikipedia_id"` ditampilkan sebagai `"Wikipedia Indonesia"`; nilai aslinya ada di `source_id`.
 - `rank` dihitung global lintas halaman (halaman 2 dimulai dari `#11` untuk `top_k=10`).
 - `total_results` adalah jumlah dokumen berskor > 0 yang lolos filter kategori.
-- `full_text` dibaca dari `corpus.jsonl` berdasarkan offset dokumen di `index.pkl`.
+- `full_text` tidak disertakan pada `/api/search` maupun `/api/compare`; gunakan `/api/document/{id}` untuk mengambilnya.
 - Kueri kosong, hanya stopword, atau hanya angka/simbol menghasilkan HTTP `400` dengan pesan dari Peran B.
+
+### Bentuk Respons `/api/document/{id}`
+
+```json
+{
+  "id": "doc_019354",
+  "doc_id": "doc_019354",
+  "title": "Joko Anwar",
+  "category": "film",
+  "source": "Wikipedia Indonesia",
+  "source_id": "wikipedia_id",
+  "full_text": "Joko Anwar, S.T. () adalah sutradara, pemeran, penulis skenario, ..."
+}
+```
+
+`full_text` dibaca dari `corpus.jsonl` berdasarkan offset dokumen di `index.pkl`. ID yang tidak ada di indeks menghasilkan HTTP `404`.
 
 ### Bentuk Respons `/api/compare`
 
@@ -324,8 +341,8 @@ Angka dibaca langsung dari `evaluation/metrics_summary.csv` dan `evaluation/metr
 - **Preprocessing query** memakai `preprocess.preprocess` (case folding, hapus URL/tanda baca/angka, stopword Sastrawi, stemming Sastrawi).
 - **BM25** memakai `ranking.score_bm25`; **TF-IDF** memakai `ranking.score_tfidf`; **snippet** memakai `search.make_snippet` (jendela 30 kata).
 - **Filter kategori** diterapkan pada skor sebelum ranking dipotong: hanya dokumen dengan `category` yang cocok yang dihitung di `total_results`, `total_pages`, dan peringkat.
-- **Pagination efisien**: skor dihitung sekali, `heapq.nsmallest` mengambil sampai batas halaman, lalu snippet dan `full_text` hanya dibangun untuk dokumen pada halaman yang diminta. Hasil halaman 1–2 sudah diverifikasi identik dengan `search.search()` milik Peran B.
-- **Sumber teks lengkap**: `_read_corpus_text` membaca baris `corpus.jsonl` pada offset byte dari `index.pkl`.
+- **Pagination efisien**: skor dihitung sekali, `heapq.nsmallest` mengambil sampai batas halaman, lalu snippet hanya dibangun untuk dokumen pada halaman yang diminta. Hasil halaman 1–2 sudah diverifikasi identik dengan `search.search()` milik Peran B.
+- **Sumber teks lengkap**: `_read_corpus_text` membaca baris `corpus.jsonl` pada offset byte dari `index.pkl`; `get_document()` memakainya untuk endpoint `/api/document/{id}`.
 - Jika folder, indeks, dependensi, atau file evaluasi tidak ditemukan, endpoint mengembalikan HTTP `503` dengan pesan penyebabnya; `/api/health` melaporkan `engine_ready` dan detail error.
 
 Contoh hasil nyata:
@@ -338,7 +355,7 @@ Contoh hasil nyata:
 
 ### Keyword Highlighting (Frontend)
 
-- `src/lib/text.js` memecah snippet/full_text menjadi segmen dan membungkus kecocokan dengan `<mark>` bergaya stabilo jingga.
+- `src/lib/text.js` memecah snippet/sinopsis menjadi segmen dan membungkus kecocokan dengan `<mark>` bergaya stabilo jingga. Modal detail memanggil `/api/document/{id}` saat dibuka.
 - Frasa utuh diprioritaskan, lalu kata kunci individual; aman terhadap karakter regex karena semua token di-escape dan dirender sebagai teks React.
 
 ### State & Error Handling
@@ -352,6 +369,7 @@ Contoh hasil nyata:
 ### Kontrak Fungsi Backend
 
 - `search_documents(query, model="bm25", top_k=10, page=1, category=None)` → dict berisi `query`, `model`, `category`, `page`, `top_k`, `total_results`, `total_pages`, `corpus_size`, `results`.
+- `get_document(document_id)` → metadata dokumen dan `full_text`, atau `DocumentNotFoundError` (HTTP 404).
 - `compare_searches(query, top_k=10, category=None)`.
 - `evaluate_models()`.
 - `warm_up()`, `get_engine_info()`, `resolve_engine_dir()`.
