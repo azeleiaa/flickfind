@@ -149,6 +149,8 @@ def api_search(
     halaman yang diminta. Peringkat (`rank`) dihitung global lintas halaman.
     Waktu pencarian tersedia dalam milidetik (`execution_time_ms`) dan detik
     (`execution_time_s`). Filter `category` diterapkan sebelum ranking dipotong.
+    Token query yang tidak ada di vocabulary tetapi mirip term korpus dikoreksi
+    otomatis; hasil koreksi ada di `corrected_query` dan `corrections`.
     """
     query = _clean_query(q)
 
@@ -158,6 +160,8 @@ def api_search(
 
     return {
         "query": payload["query"],
+        "corrected_query": payload["corrected_query"],
+        "corrections": payload["corrections"],
         "model": payload["model"],
         "category": payload["category"],
         "execution_time_ms": round(elapsed_ms, 3),

@@ -188,32 +188,55 @@ export default function ComparePage({ onOpenResult }) {
         ) : null}
 
         {status === "success" && data ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-light-outline-variant">
-            <RankColumn
-              ariaLabel="Hasil ranking TF-IDF"
-              heading="Hasil Ranking: TF-IDF"
-              headingLevel="h1"
-              tone="tfidf"
-              elapsedMs={data.execution_time_ms?.tfidf}
-              items={data.tfidf || []}
-              query={data.query}
-              model="tfidf"
-              onOpenResult={onOpenResult}
-              className="pb-8 lg:pb-0 lg:pr-gutter-xl"
-            />
+          <>
+            {data?.corrections?.length > 0 ? (
+              <div
+                role="status"
+                className="max-w-3xl mx-auto mb-gutter-lg rounded-md border border-light-secondary-container bg-light-surface-container-low px-4 py-3 font-body-md text-body-md text-light-on-surface"
+              >
+                <span className="font-semibold">
+                  Maksud Anda: “{data.corrected_query}”?
+                </span>{" "}
+                Menampilkan hasil untuk kueri yang dikoreksi otomatis:{" "}
+                {data.corrections.map((item, index) => (
+                  <span key={`${item.from}-${item.to}`}>
+                    {index > 0 ? ", " : ""}
+                    <span className="font-mono text-mono-sm">{item.from}</span>
+                    {" → "}
+                    <span className="font-mono text-mono-sm font-semibold text-light-primary">
+                      {item.to}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-light-outline-variant">
+              <RankColumn
+                ariaLabel="Hasil ranking TF-IDF"
+                heading="Hasil Ranking: TF-IDF"
+                headingLevel="h1"
+                tone="tfidf"
+                elapsedMs={data.execution_time_ms?.tfidf}
+                items={data.tfidf || []}
+                query={data.corrected_query || data.query}
+                model="tfidf"
+                onOpenResult={onOpenResult}
+                className="pb-8 lg:pb-0 lg:pr-gutter-xl"
+              />
 
-            <RankColumn
-              ariaLabel="Hasil ranking BM25"
-              heading="Hasil Ranking: BM25"
-              tone="bm25"
-              elapsedMs={data.execution_time_ms?.bm25}
-              items={data.bm25 || []}
-              query={data.query}
-              model="bm25"
-              onOpenResult={onOpenResult}
-              className="pt-8 lg:pt-0 lg:pl-gutter-xl"
-            />
-          </div>
+              <RankColumn
+                ariaLabel="Hasil ranking BM25"
+                heading="Hasil Ranking: BM25"
+                tone="bm25"
+                elapsedMs={data.execution_time_ms?.bm25}
+                items={data.bm25 || []}
+                query={data.corrected_query || data.query}
+                model="bm25"
+                onOpenResult={onOpenResult}
+                className="pt-8 lg:pt-0 lg:pl-gutter-xl"
+              />
+            </div>
+          </>
         ) : null}
       </main>
     </>

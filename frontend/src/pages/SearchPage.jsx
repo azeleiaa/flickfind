@@ -378,6 +378,28 @@ export default function SearchPage({ onOpenResult }) {
             </span>
           </div>
 
+          {status === "success" && data?.corrections?.length > 0 ? (
+            <div
+              role="status"
+              className="rounded-md border border-light-secondary-container bg-light-surface-container-low px-4 py-3 font-body-md text-body-md text-light-on-surface"
+            >
+              <span className="font-semibold">
+                Maksud Anda: “{data.corrected_query}”?
+              </span>{" "}
+              Menampilkan hasil untuk kueri yang dikoreksi otomatis:{" "}
+              {data.corrections.map((item, index) => (
+                <span key={`${item.from}-${item.to}`}>
+                  {index > 0 ? ", " : ""}
+                  <span className="font-mono text-mono-sm">{item.from}</span>
+                  {" → "}
+                  <span className="font-mono text-mono-sm font-semibold text-light-primary">
+                    {item.to}
+                  </span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
           {status === "idle" ? <SearchEmptyState engineInfo={engineInfo} /> : null}
 
           {status === "loading" ? <SearchResultsSkeleton count={4} /> : null}
@@ -404,11 +426,15 @@ export default function SearchPage({ onOpenResult }) {
                   <ResultCard
                     key={result.id}
                     result={result}
-                    query={data.query || lastRequest?.query || ""}
+                    query={data.corrected_query || data.query || lastRequest?.query || ""}
                     model={data.model}
                     index={index}
                     onOpen={(item) =>
-                      onOpenResult(item, data.model, data.query || lastRequest?.query || "")
+                      onOpenResult(
+                        item,
+                        data.model,
+                        data.corrected_query || data.query || lastRequest?.query || ""
+                      )
                     }
                   />
                 ))}

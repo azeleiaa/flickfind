@@ -173,7 +173,57 @@ class FlickFindApiTest(unittest.TestCase):
             data = response.json()
             self.assertEqual(data["total_results"], 0)
             self.assertEqual(data["results"], [])
+            self.assertEqual(data["corrected_query"], "qwxzv")
+            self.assertEqual(data["corrections"], [])
             self.assertGreater(data["execution_time_ms"], 0)
+
+    # -- koreksi typo otomatis ---------------------------------------------
+
+    def test_typo_satu_kata_dikoreksi_dan_hasil_sama_dengan_kueri_benar(self):
+        normal = self.search(q="laskar pelangi", model="bm25", top_k=10).json()
+        typo = self.search(q="laskar pelangy", model="bm25", top_k=10).json()
+        self.assertEqual(typo["query"], "laskar pelangy")
+        self.assertEqual(typo["corrected_query"], "laskar pelangi")
+        self.assertEqual(
+            typo["corrections"], [{"from": "pelangy", "to": "pelangi"}]
+        )
+        self.assertEqual(typo["total_results"], normal["total_results"])
+        self.assertEqual(
+            [item["doc_id"] for item in typo["results"]],
+            [item["doc_id"] for item in normal["results"]],
+        )
+
+    def test_beberapa_typo_dan_transposisi_dikoreksi(self):
+        normal = self.search(q="film horor joko anwar", model="bm25", top_k=10).json()
+        typo = self.search(q="fiml horro joko anwar", model="bm25", top_k=10).json()
+        self.assertEqual(typo["corrected_query"], "film horor joko anwar")
+        self.assertEqual(
+            typo["corrections"],
+            [
+                {"from": "fiml", "to": "film"},
+                {"from": "horro", "to": "horor"},
+            ],
+        )
+        self.assertEqual(typo["total_results"], normal["total_results"])
+
+        transposed = self.search(q="laskar pelagni", model="tfidf", top_k=10).json()
+        self.assertEqual(transposed["corrected_query"], "laskar pelangi")
+        self.assertEqual(
+            transposed["corrections"], [{"from": "pelagni", "to": "pelangi"}]
+        )
+
+    def test_compare_ikut_mengkoreksi_typo(self):
+        response = self.client.get(
+            "/api/compare", params={"q": "laskar pelangy", "top_k": 10}
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["corrected_query"], "laskar pelangi")
+        self.assertEqual(
+            data["corrections"], [{"from": "pelangy", "to": "pelangi"}]
+        )
+        self.assertEqual(data["bm25"][0]["title"], "Sang Pemimpi (film)")
+        self.assertEqual(data["tfidf"][0]["title"], "Laskar Pelangi (film)")
 
     def test_parameter_tidak_valid_ditolak_422(self):
         self.assertEqual(self.search(q="film", model="svm").status_code, 422)

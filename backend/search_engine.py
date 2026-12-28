@@ -36,6 +36,7 @@ SOURCE_LABEL = "Wikipedia Indonesia"
 VALID_MODELS = ("bm25", "tfidf")
 
 MAX_TOP_K = 50
+MIN_TYPO_TOKEN_LENGTH = 4
 
 
 class SearchEngineError(Exception):
@@ -150,6 +151,7 @@ def _load_engine() -> dict[str, Any]:
             "n_docs": int(index["n_docs"]),
             "vocab_size": len(index["postings"]),
             "category_counts": category_counts,
+            "correction_cache": {},
         }
         _STATE = state
         return state
@@ -187,21 +189,89 @@ def get_engine_info() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _prepare_query(state: dict[str, Any], query: str) -> tuple[str, list[str]]:
+_TYPO_ALPHABET = "abcdefghijklmnopqrstuvwxyz"
+
+
+def _edit_neighbors(word: str):
+    """Semua string berjarak satu edit (hapus, tukar, ganti, sisip)."""
+    for i in range(len(word)):
+        yield word[:i] + word[i + 1 :]
+    for i in range(len(word) - 1):
+        if word[i] != word[i + 1]:
+            yield word[:i] + word[i + 1] + word[i] + word[i + 2 :]
+    for i, current in enumerate(word):
+        for char in _TYPO_ALPHABET:
+            if char != current:
+                yield word[:i] + char + word[i + 1 :]
+    for i in range(len(word) + 1):
+        prefix, suffix = word[:i], word[i:]
+        for char in _TYPO_ALPHABET:
+            yield prefix + char + suffix
+
+
+def _find_typo_correction(state: dict[str, Any], token: str) -> str | None:
+    """Cari term vocabulary terdekat untuk token yang tidak dikenal (di-cache)."""
+    cache = state["correction_cache"]
+    if token in cache:
+        return cache[token]
+
+    postings = state["index"]["postings"]
+    max_dist = 1 if len(token) <= 8 else 2
+    first_level = set(_edit_neighbors(token))
+    matches = [term for term in first_level if term in postings]
+
+    if not matches and max_dist >= 2:
+        found: set[str] = set()
+        for neighbor in first_level:
+            for candidate in _edit_neighbors(neighbor):
+                if candidate in postings and candidate not in found:
+                    found.add(candidate)
+                    matches.append(candidate)
+
+    if not matches:
+        cache[token] = None
+        return None
+
+    # Pilih term yang paling umum (document frequency terbesar), lalu alfabetis.
+    best_term = min(matches, key=lambda term: (-len(postings[term][0]), term))
+    cache[token] = best_term
+    return best_term
+
+
+def _prepare_query(
+    state: dict[str, Any], query: str
+) -> tuple[str, list[str], list[str], list[dict[str, str]], str]:
     if not isinstance(query, str) or not query.strip():
         raise InvalidQueryError("Query kosong. Masukkan kata kunci.")
 
     clean_query = query.strip()
     try:
-        tokens = state["preprocess"](clean_query)
+        original_tokens = state["preprocess"](clean_query)
     except Exception as exc:  # noqa: BLE001
         raise InvalidQueryError(f"Query tidak dapat diproses: {exc}") from exc
 
-    if not tokens:
+    if not original_tokens:
         raise InvalidQueryError(
             "Query hanya berisi angka, simbol, atau kata umum. Coba kata kunci lain."
         )
-    return clean_query, tokens
+
+    postings = state["index"]["postings"]
+    tokens: list[str] = []
+    corrections: list[dict[str, str]] = []
+    seen_corrections: set[tuple[str, str]] = set()
+    for token in original_tokens:
+        replacement = token
+        if token not in postings and len(token) >= MIN_TYPO_TOKEN_LENGTH:
+            match = _find_typo_correction(state, token)
+            if match and match != token:
+                replacement = match
+                pair = (token, match)
+                if pair not in seen_corrections:
+                    seen_corrections.add(pair)
+                    corrections.append({"from": token, "to": match})
+        tokens.append(replacement)
+    corrected_query = " ".join(tokens)
+    return clean_query, original_tokens, tokens, corrections, corrected_query
 
 
 def _score_query(state: dict[str, Any], tokens: list[str], model: str) -> dict[int, float]:
@@ -297,7 +367,9 @@ def search_documents(
     category_normalized = _normalize_category(category)
 
     state = _load_engine()
-    clean_query, tokens = _prepare_query(state, query)
+    clean_query, _original_tokens, tokens, corrections, corrected_query = (
+        _prepare_query(state, query)
+    )
     scores = _score_query(state, tokens, model_normalized)
 
     if category_normalized is not None:
@@ -328,6 +400,8 @@ def search_documents(
 
     return {
         "query": clean_query,
+        "corrected_query": corrected_query,
+        "corrections": corrections,
         "model": model_normalized,
         "category": category_normalized,
         "page": page,
@@ -362,6 +436,8 @@ def compare_searches(
 
     return {
         "query": clean_query,
+        "corrected_query": tfidf_payload["corrected_query"],
+        "corrections": tfidf_payload["corrections"],
         "top_k": top_k,
         "category": tfidf_payload["category"],
         "corpus_size": tfidf_payload["corpus_size"],
